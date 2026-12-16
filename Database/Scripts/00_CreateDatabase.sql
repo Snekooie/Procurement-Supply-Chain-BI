@@ -1,0 +1,5 @@
+﻿IF DB_ID(N'SupplyChainDB') IS NULL
+BEGIN
+    CREATE DATABASE [SupplyChainDB];
+END;
+GO

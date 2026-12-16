@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+
+# Node.js
+node_modules/
+dist/
+build/
+
+# SQL Server database files
+*.mdf
+*.ldf
+*.bak
+*.trn
+
+# IDE and system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

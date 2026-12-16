@@ -1,0 +1,391 @@
+﻿USE [SupplyChainDB]
+GO
+/****** Object:  Table [dbo].[Products]    Script Date: 12/17/2026 12:29:20 AM ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Products](
+	[ProductId] [int] IDENTITY(1,1) NOT NULL,
+	[ProductName] [nvarchar](150) NOT NULL,
+	[UnitId] [int] NOT NULL,
+PRIMARY KEY CLUSTERED 
+(
+	[ProductId] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[PurchaseRequests]    Script Date: 12/17/2026 12:29:20 AM ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[PurchaseRequests](
+	[RequestId] [int] IDENTITY(1,1) NOT NULL,
+	[RequestDate] [date] NOT NULL,
+	[PurchaseType] [char](1) NOT NULL,
+PRIMARY KEY CLUSTERED 
+(
+	[RequestId] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[PurchaseRequestItems]    Script Date: 12/17/2026 12:29:20 AM ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[PurchaseRequestItems](
+	[RequestItemId] [int] IDENTITY(1,1) NOT NULL,
+	[RequestId] [int] NOT NULL,
+	[ProductId] [int] NOT NULL,
+	[RequestedQuantity] [int] NOT NULL,
+PRIMARY KEY CLUSTERED 
+(
+	[RequestItemId] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+UNIQUE NONCLUSTERED 
+(
+	[RequestId] ASC,
+	[ProductId] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_PurchaseRequestItems_RequestId_RequestItemId] UNIQUE NONCLUSTERED 
+(
+	[RequestId] ASC,
+	[RequestItemId] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  View [dbo].[RequestItems_View]    Script Date: 12/17/2026 12:29:20 AM ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE VIEW [dbo].[RequestItems_View] 
+AS
+select
+	case
+		when PurchaseRequests.PurchaseType = 'D' then N'خرید داخلی'
+		when PurchaseRequests.PurchaseType = 'F' then N'خرید خارجی'
+	end AS [نوع خرید],
+	PurchaseRequests.RequestDate AS [تاریخ درخواست],
+	PurchaseRequests.RequestId AS [شماره درخواست],
+	PurchaseRequestItems.RequestItemId As [شناسه ردیف درخواست],
+	Products.ProductName AS [کالای درخواست],
+	PurchaseRequestItems.RequestedQuantity AS [مقدار درخواست]
+	
+from PurchaseRequests
+left join PurchaseRequestItems ON PurchaseRequestItems.RequestId = PurchaseRequests.RequestId
+left join Products ON PurchaseRequestItems.ProductId = Products.ProductId
+GO
+/****** Object:  Table [dbo].[CustomsShipments]    Script Date: 12/17/2026 12:29:20 AM ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[CustomsShipments](
+	[CustomsShipmentId] [int] IDENTITY(1,1) NOT NULL,
+	[OrderItemId] [int] NOT NULL,
+	[CustomsEntryDate] [date] NOT NULL,
+	[ShipmentQuantity] [int] NOT NULL,
+PRIMARY KEY CLUSTERED 
+(
+	[CustomsShipmentId] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[PurchaseOrders]    Script Date: 12/17/2026 12:29:20 AM ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[PurchaseOrders](
+	[OrderId] [int] IDENTITY(1,1) NOT NULL,
+	[OrderDate] [date] NOT NULL,
+	[RequestId] [int] NOT NULL,
+	[SupplierId] [int] NOT NULL,
+	[ExpectedDeliveryDate] [date] NULL,
+PRIMARY KEY CLUSTERED 
+(
+	[OrderId] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+ CONSTRAINT [UQ_PurchaseOrders_OrderId_RequestId] UNIQUE NONCLUSTERED 
+(
+	[OrderId] ASC,
+	[RequestId] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[PurchaseOrderItems]    Script Date: 12/17/2026 12:29:20 AM ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[PurchaseOrderItems](
+	[OrderItemId] [int] IDENTITY(1,1) NOT NULL,
+	[OrderId] [int] NOT NULL,
+	[RequestItemId] [int] NOT NULL,
+	[OrderedQuantity] [int] NOT NULL,
+	[RequestId] [int] NOT NULL,
+	[UnitPrice] [decimal](18, 2) NOT NULL,
+PRIMARY KEY CLUSTERED 
+(
+	[OrderItemId] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+UNIQUE NONCLUSTERED 
+(
+	[OrderId] ASC,
+	[RequestItemId] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  View [dbo].[Shipments_View]    Script Date: 12/17/2026 12:29:20 AM ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+create view [dbo].[Shipments_View] As
+select
+	case
+		when PurchaseRequests.PurchaseType = 'D' then N'خرید داخلی'
+		when PurchaseRequests.PurchaseType = 'F' then N'خرید خارجی'
+	end As [نوع خرید],
+	PurchaseOrders.OrderId AS [شماره سفارش],
+	PurchaseOrderItems.OrderItemId As [شناسه ردیف سفارش],
+	PurchaseOrderItems.OrderedQuantity AS [مقدار سفارش],
+	CustomsShipments.CustomsShipmentId AS [شناسه حمل کالا],
+	CustomsShipments.ShipmentQuantity AS [مقدار حمل شده],
+	CustomsShipments.CustomsEntryDate AS [تاریخ ورود محموله]
+from [dbo].[CustomsShipments]
+left join PurchaseOrderItems ON PurchaseOrderItems.OrderItemId = CustomsShipments.OrderItemId
+left join PurchaseOrders ON PurchaseOrders.OrderId = PurchaseOrderItems.OrderId
+left join PurchaseRequests ON PurchaseRequests.RequestId = PurchaseOrders.RequestId
+GO
+/****** Object:  Table [dbo].[CustomsClearances]    Script Date: 12/17/2026 12:29:20 AM ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[CustomsClearances](
+	[CustomsClearanceId] [int] IDENTITY(1,1) NOT NULL,
+	[CustomsShipmentId] [int] NOT NULL,
+	[ClearanceDate] [date] NOT NULL,
+	[ClearedQuantity] [int] NOT NULL,
+PRIMARY KEY CLUSTERED 
+(
+	[CustomsClearanceId] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  View [dbo].[CustomsClearances_View]    Script Date: 12/17/2026 12:29:20 AM ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+create view [dbo].[CustomsClearances_View] As
+select
+	CustomsShipments.CustomsShipmentId AS [شناسه محموله],
+	CustomsShipments.CustomsEntryDate AS [تاریخ ورود محموله],
+	CustomsShipments.ShipmentQuantity AS [مقدار محموله],
+	CustomsClearances.CustomsClearanceId AS [شناسه ترخیص],
+	CustomsClearances.ClearanceDate AS [تاریخ ترخیص],
+	CustomsClearances.ClearedQuantity AS [مقدار ترخیص]
+from dbo.CustomsClearances
+left join CustomsShipments ON CustomsShipments.CustomsShipmentId = CustomsClearances.CustomsShipmentId
+GO
+/****** Object:  Table [dbo].[WarehouseReceipts]    Script Date: 12/17/2026 12:29:20 AM ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[WarehouseReceipts](
+	[WarehouseReceiptId] [int] IDENTITY(1,1) NOT NULL,
+	[ReceivedQuantity] [int] NOT NULL,
+	[ReceiptDate] [date] NOT NULL,
+	[OrderItemId] [int] NOT NULL,
+PRIMARY KEY CLUSTERED 
+(
+	[WarehouseReceiptId] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  View [dbo].[WarehouseReceipts_View]    Script Date: 12/17/2026 12:29:20 AM ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+create view [dbo].[WarehouseReceipts_View] as
+select
+	PurchaseOrders.OrderId AS [شناسه سفارش],
+	PurchaseOrders.OrderDate As [تاریخ سفارش],
+	PurchaseOrderItems.OrderItemId AS [شناسه ردیف سفارش],
+	PurchaseOrderItems.OrderedQuantity AS [مقدار سفارش],
+	WarehouseReceipts.WarehouseReceiptId as [شناسه رسید انبار],
+	WarehouseReceipts.ReceiptDate as [تاریخ رسید انبار],
+	WarehouseReceipts.ReceivedQuantity as [مقدار رسید انبار]
+	
+from WarehouseReceipts
+left join PurchaseOrderItems On PurchaseOrderItems.OrderItemId = WarehouseReceipts.OrderItemId
+left join PurchaseOrders on PurchaseOrders.OrderId = PurchaseOrderItems.OrderId
+GO
+/****** Object:  Table [dbo].[UnitsOfMeasure]    Script Date: 12/17/2026 12:29:20 AM ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[UnitsOfMeasure](
+	[UnitId] [int] IDENTITY(1,1) NOT NULL,
+	[UnitName] [nvarchar](50) NOT NULL,
+PRIMARY KEY CLUSTERED 
+(
+	[UnitId] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY],
+UNIQUE NONCLUSTERED 
+(
+	[UnitName] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[Suppliers]    Script Date: 12/17/2026 12:29:20 AM ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Suppliers](
+	[SupplierId] [int] IDENTITY(1,1) NOT NULL,
+	[SupplierName] [nvarchar](250) NOT NULL,
+PRIMARY KEY CLUSTERED 
+(
+	[SupplierId] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  View [dbo].[PurchaseOrderItems_View]    Script Date: 12/17/2026 12:29:20 AM ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+
+CREATE View [dbo].[PurchaseOrderItems_View]
+AS
+select
+	case
+			when PurchaseRequests.PurchaseType = 'D' then N'خرید داخلی'
+			when PurchaseRequests.PurchaseType = 'F' then N'خرید خارجی'
+	end AS [نوع خرید],
+	[dbo].[PurchaseRequests].requestid As [شماره درخواست],
+	PurchaseRequestItems.RequestItemId AS [شناسه ردیف درخواست],
+	[dbo].[PurchaseRequests].RequestDate As [تاریخ درخواست],
+	[dbo].[PurchaseRequestItems].RequestedQuantity AS [مقدار درخواست],
+	Products.ProductId As [شناسه کالا],
+	Products.ProductName AS [کالا],
+	UnitsOfMeasure.UnitName AS [واحد],
+	[PurchaseOrders].OrderId AS [شماره سفارش],
+	PurchaseOrderItems.OrderItemId As [شناسه ردیف سفارش],
+	[PurchaseOrders].OrderDate AS [تاریخ سفارش],
+	PurchaseOrderItems.OrderedQuantity AS [مقدار سفارش],
+	PurchaseOrderItems.UnitPrice AS [قیمت واحد],
+	Suppliers.SupplierName AS [تامین کننده],
+	PurchaseOrders.ExpectedDeliveryDate As [تاریخ تحویل مورد انتظار]
+
+	from [dbo].[PurchaseRequests]
+
+	-- اتصال درخواست به ردیف‌های درخواست
+	-- هر درخواست می‌تواند چند ردیف کالا داشته باشد.
+	left join [dbo].[PurchaseRequestItems]
+		ON PurchaseRequests.RequestId = PurchaseRequestItems.RequestId
+
+	-- اتصال ردیف درخواست به اطلاعات کالا
+	-- شناسه کالا در ردیف درخواست به شناسه کالا در جدول محصولات متصل می‌شود.
+	left join [dbo].[Products]
+		ON PurchaseRequestItems.ProductId = Products.ProductId
+
+	left join dbo.UnitsOfMeasure 
+		ON Products.UnitId = UnitsOfMeasure.UnitId
+
+	-- اتصال ردیف درخواست به ردیف سفارش
+	-- هر ردیف درخواست می‌تواند در چند سفارش مختلف ثبت شود.
+	-- استفاده از هر دو ستون RequestId و RequestItemId
+	-- باعث می‌شود فقط ردیف سفارش متعلق به همان درخواست و همان ردیف کالا متصل شود.
+	left join [dbo].[PurchaseOrderItems]
+		ON PurchaseRequestItems.RequestItemId = PurchaseOrderItems.RequestItemId
+		AND PurchaseRequestItems.RequestId = PurchaseOrderItems.RequestId
+
+	-- اتصال ردیف سفارش به سفارش
+	-- هر ردیف سفارش باید به سفارش واقعی خودش متصل شود.
+	-- استفاده از OrderId و RequestId مطابق کلید خارجی مرکب تعریف‌شده در دیتابیس است.
+	left join [dbo].[PurchaseOrders]
+		ON PurchaseOrderItems.OrderId = PurchaseOrders.OrderId
+		AND PurchaseOrderItems.RequestId = PurchaseOrders.RequestId
+
+	left join [dbo].Suppliers 
+		ON PurchaseOrders.SupplierId = Suppliers.SupplierId
+
+
+
+GO
+ALTER TABLE [dbo].[CustomsClearances]  WITH CHECK ADD FOREIGN KEY([CustomsShipmentId])
+REFERENCES [dbo].[CustomsShipments] ([CustomsShipmentId])
+GO
+ALTER TABLE [dbo].[CustomsShipments]  WITH CHECK ADD FOREIGN KEY([OrderItemId])
+REFERENCES [dbo].[PurchaseOrderItems] ([OrderItemId])
+GO
+ALTER TABLE [dbo].[Products]  WITH CHECK ADD FOREIGN KEY([UnitId])
+REFERENCES [dbo].[UnitsOfMeasure] ([UnitId])
+GO
+ALTER TABLE [dbo].[PurchaseOrderItems]  WITH CHECK ADD  CONSTRAINT [FK_POI_PurchaseOrders] FOREIGN KEY([OrderId], [RequestId])
+REFERENCES [dbo].[PurchaseOrders] ([OrderId], [RequestId])
+GO
+ALTER TABLE [dbo].[PurchaseOrderItems] CHECK CONSTRAINT [FK_POI_PurchaseOrders]
+GO
+ALTER TABLE [dbo].[PurchaseOrderItems]  WITH CHECK ADD  CONSTRAINT [FK_POI_PurchaseRequestItems] FOREIGN KEY([RequestId], [RequestItemId])
+REFERENCES [dbo].[PurchaseRequestItems] ([RequestId], [RequestItemId])
+GO
+ALTER TABLE [dbo].[PurchaseOrderItems] CHECK CONSTRAINT [FK_POI_PurchaseRequestItems]
+GO
+ALTER TABLE [dbo].[PurchaseOrders]  WITH CHECK ADD FOREIGN KEY([RequestId])
+REFERENCES [dbo].[PurchaseRequests] ([RequestId])
+GO
+ALTER TABLE [dbo].[PurchaseOrders]  WITH CHECK ADD FOREIGN KEY([SupplierId])
+REFERENCES [dbo].[Suppliers] ([SupplierId])
+GO
+ALTER TABLE [dbo].[PurchaseRequestItems]  WITH CHECK ADD FOREIGN KEY([ProductId])
+REFERENCES [dbo].[Products] ([ProductId])
+GO
+ALTER TABLE [dbo].[PurchaseRequestItems]  WITH CHECK ADD FOREIGN KEY([RequestId])
+REFERENCES [dbo].[PurchaseRequests] ([RequestId])
+GO
+ALTER TABLE [dbo].[WarehouseReceipts]  WITH CHECK ADD FOREIGN KEY([OrderItemId])
+REFERENCES [dbo].[PurchaseOrderItems] ([OrderItemId])
+GO
+ALTER TABLE [dbo].[CustomsClearances]  WITH CHECK ADD  CONSTRAINT [CK_CustomsClearances_ClearedQuantity] CHECK  (([ClearedQuantity]>(0)))
+GO
+ALTER TABLE [dbo].[CustomsClearances] CHECK CONSTRAINT [CK_CustomsClearances_ClearedQuantity]
+GO
+ALTER TABLE [dbo].[CustomsShipments]  WITH CHECK ADD  CONSTRAINT [CK_CustomsShipments_ShipmentQuantity] CHECK  (([ShipmentQuantity]>(0)))
+GO
+ALTER TABLE [dbo].[CustomsShipments] CHECK CONSTRAINT [CK_CustomsShipments_ShipmentQuantity]
+GO
+ALTER TABLE [dbo].[PurchaseOrderItems]  WITH CHECK ADD  CONSTRAINT [CK_PurchaseOrderItems_OrderedQuantity] CHECK  (([OrderedQuantity]>(0)))
+GO
+ALTER TABLE [dbo].[PurchaseOrderItems] CHECK CONSTRAINT [CK_PurchaseOrderItems_OrderedQuantity]
+GO
+ALTER TABLE [dbo].[PurchaseOrderItems]  WITH CHECK ADD  CONSTRAINT [CK_PurchaseOrderItems_UnitPrice] CHECK  (([UnitPrice]>=(0)))
+GO
+ALTER TABLE [dbo].[PurchaseOrderItems] CHECK CONSTRAINT [CK_PurchaseOrderItems_UnitPrice]
+GO
+ALTER TABLE [dbo].[PurchaseOrders]  WITH CHECK ADD  CONSTRAINT [CK_PurchaseOrders_ExpectedDeliveryDate] CHECK  (([ExpectedDeliveryDate] IS NULL OR [ExpectedDeliveryDate]>=[OrderDate]))
+GO
+ALTER TABLE [dbo].[PurchaseOrders] CHECK CONSTRAINT [CK_PurchaseOrders_ExpectedDeliveryDate]
+GO
+ALTER TABLE [dbo].[PurchaseRequestItems]  WITH CHECK ADD  CONSTRAINT [CK_PurchaseRequestItems_RequestedQuantity] CHECK  (([RequestedQuantity]>(0)))
+GO
+ALTER TABLE [dbo].[PurchaseRequestItems] CHECK CONSTRAINT [CK_PurchaseRequestItems_RequestedQuantity]
+GO
+ALTER TABLE [dbo].[PurchaseRequests]  WITH CHECK ADD CHECK  (([PurchaseType]='F' OR [PurchaseType]='D'))
+GO
+ALTER TABLE [dbo].[WarehouseReceipts]  WITH CHECK ADD  CONSTRAINT [CK_WarehouseReceipts_ReceivedQuantity] CHECK  (([ReceivedQuantity]>(0)))
+GO
+ALTER TABLE [dbo].[WarehouseReceipts] CHECK CONSTRAINT [CK_WarehouseReceipts_ReceivedQuantity]
+GO
