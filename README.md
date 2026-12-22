@@ -38,19 +38,36 @@ React → FastAPI → SQL Server → Power BI
 ```text
 Procurement-Supply-Chain-BI/
 ├── Database/
-│   └── Scripts/
-│       ├── 00_CreateDatabase.sql
-│       ├── 01_CreateDatabaseObjects.sql
-│       └── 02_InitialData.sql
+│   ├── Scripts/
+│   │   ├── 00_CreateDatabase.sql
+│   │   ├── 01_CreateDatabaseObjects.sql
+│   │   ├── 02_InitialData.sql
+│   │   └── 03_SampleData.sql
+│   └── README.md
 ├── .gitignore
 └── README.md
 ```
+
+## Database Setup
+
+The database scripts are organized to create and populate the database from scratch.
+
+Execute the scripts in the following order:
+
+1. `00_CreateDatabase.sql` – Creates the database.
+2. `01_CreateDatabaseObjects.sql` – Creates database tables, constraints, views, and triggers.
+3. `02_InitialData.sql` – Inserts initial reference data into `UnitsOfMeasure` and `Products`.
+4. `03_SampleData.sql` – Inserts synthetic transactional data into the database tables.
+
+**Important:** `03_SampleData.sql` should only be executed once on a newly created and prepared database. Running it again on a database that already contains the sample records may result in primary key conflicts.
+
+For more information about the database structure and scripts, see [Database README](Database/README.md).
 
 ## Project Status
 
 **In Progress**
 
-The initial database schema and seed data scripts have been prepared. Backend, frontend, dashboards, and machine learning components will be developed in subsequent stages.
+The initial database schema, database objects, reference data, and synthetic transactional data scripts have been prepared. Backend, frontend, dashboards, and machine learning components will be developed in subsequent stages.
 
 ## Disclaimer
 
