@@ -23,3 +23,7 @@ build/
 .idea/
 .DS_Store
 Thumbs.db
+
+
+Database/Scripts/01_CreateDatabaseObjects - Copy.sql
+Database/Scripts/02_InitialData_Test.sql

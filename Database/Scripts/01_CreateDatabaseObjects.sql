@@ -182,16 +182,18 @@ SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
 GO
-create view [dbo].[CustomsClearances_View] As
-select
-	CustomsShipments.CustomsShipmentId AS [شناسه محموله],
-	CustomsShipments.CustomsEntryDate AS [تاریخ ورود محموله],
-	CustomsShipments.ShipmentQuantity AS [مقدار محموله],
-	CustomsClearances.CustomsClearanceId AS [شناسه ترخیص],
-	CustomsClearances.ClearanceDate AS [تاریخ ترخیص],
-	CustomsClearances.ClearedQuantity AS [مقدار ترخیص]
-from dbo.CustomsClearances
-left join CustomsShipments ON CustomsShipments.CustomsShipmentId = CustomsClearances.CustomsShipmentId
+CREATE VIEW [dbo].[CustomsClearances_View]
+AS
+SELECT
+    CS.CustomsShipmentId AS [شناسه محموله],
+    CS.CustomsEntryDate AS [تاریخ ورود محموله],
+    CS.ShipmentQuantity AS [مقدار محموله],
+    CC.CustomsClearanceId AS [شناسه ترخیص],
+    CC.ClearanceDate AS [تاریخ ترخیص],
+    CC.ClearedQuantity AS [مقدار ترخیص]
+FROM dbo.CustomsShipments AS CS
+LEFT JOIN dbo.CustomsClearances AS CC
+    ON CS.CustomsShipmentId = CC.CustomsShipmentId;
 GO
 /****** Object:  Table [dbo].[WarehouseReceipts]    Script Date: 12/17/2026 12:29:20 AM ******/
 SET ANSI_NULLS ON
@@ -388,4 +390,79 @@ GO
 ALTER TABLE [dbo].[WarehouseReceipts]  WITH CHECK ADD  CONSTRAINT [CK_WarehouseReceipts_ReceivedQuantity] CHECK  (([ReceivedQuantity]>(0)))
 GO
 ALTER TABLE [dbo].[WarehouseReceipts] CHECK CONSTRAINT [CK_WarehouseReceipts_ReceivedQuantity]
+GO
+
+
+GO
+
+CREATE OR ALTER TRIGGER dbo.TR_CustomsClearances_ValidateTotal
+ON dbo.CustomsClearances
+AFTER INSERT, UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DECLARE @AffectedShipments TABLE
+    (
+        CustomsShipmentId INT PRIMARY KEY
+    );
+
+    INSERT INTO @AffectedShipments (CustomsShipmentId)
+    SELECT CustomsShipmentId
+    FROM inserted
+
+    UNION
+
+    SELECT CustomsShipmentId
+    FROM deleted;
+
+    -- قفل‌گذاری روی محموله‌های مرتبط
+    -- برای کاهش احتمال ثبت هم‌زمان ترخیص بیش از ظرفیت
+    DECLARE @ShipmentId INT;
+
+    DECLARE ShipmentLockCursor CURSOR LOCAL FAST_FORWARD FOR
+        SELECT CustomsShipmentId
+        FROM @AffectedShipments
+        ORDER BY CustomsShipmentId;
+
+    OPEN ShipmentLockCursor;
+
+    FETCH NEXT FROM ShipmentLockCursor INTO @ShipmentId;
+
+    WHILE @@FETCH_STATUS = 0
+    BEGIN
+        DECLARE @LockedShipmentId INT;
+
+        SELECT @LockedShipmentId = CustomsShipmentId
+        FROM dbo.CustomsShipments WITH (UPDLOCK, HOLDLOCK)
+        WHERE CustomsShipmentId = @ShipmentId;
+
+        FETCH NEXT FROM ShipmentLockCursor INTO @ShipmentId;
+    END;
+
+    CLOSE ShipmentLockCursor;
+    DEALLOCATE ShipmentLockCursor;
+
+    -- کنترل مجموع ترخیص هر محموله
+    IF EXISTS
+    (
+        SELECT 1
+        FROM @AffectedShipments AS A
+        INNER JOIN dbo.CustomsShipments AS CS
+            ON CS.CustomsShipmentId = A.CustomsShipmentId
+        INNER JOIN dbo.CustomsClearances AS CC
+            ON CC.CustomsShipmentId = A.CustomsShipmentId
+        GROUP BY
+            A.CustomsShipmentId,
+            CS.ShipmentQuantity
+        HAVING
+            SUM(CONVERT(BIGINT, CC.ClearedQuantity))
+            > CS.ShipmentQuantity
+    )
+    BEGIN
+        THROW 50001,
+            N'مجموع مقدار ترخیص نمی‌تواند از مقدار محموله بیشتر باشد.',
+            1;
+    END;
+END;
 GO
