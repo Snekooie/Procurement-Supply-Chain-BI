@@ -722,6 +722,96 @@ GROUP BY
 
 GO
 
+--تحلیل وضعیت ارسال کالا برای هر ردیف سفارش خرید
+CREATE OR ALTER VIEW [dbo].[CustomsShipmentAnalysis_View]
+AS
+
+WITH ShipmentSummary AS
+(
+    SELECT
+        OrderItemId,
+
+        COUNT(CustomsShipmentId) AS ShipmentCount,
+
+        SUM(ShipmentQuantity) AS TotalShipped,
+
+        MIN(CustomsEntryDate) AS FirstCustomsEntryDate,
+
+        MAX(CustomsEntryDate) AS LastCustomsEntryDate
+
+    FROM dbo.CustomsShipments
+    GROUP BY OrderItemId
+)
+
+SELECT
+    PurchaseRequests.PurchaseType AS PurchaseType,
+
+    PurchaseOrders.OrderId AS OrderId,
+
+    PurchaseOrderItems.OrderItemId AS OrderItemId,
+
+    PurchaseOrderItems.OrderedQuantity AS OrderedQuantity,
+
+    CASE
+        WHEN PurchaseRequests.PurchaseType = 'F'
+        THEN ISNULL(ShipmentSummary.ShipmentCount, 0)
+        ELSE 0
+    END AS ShipmentCount,
+
+    CASE
+        WHEN PurchaseRequests.PurchaseType = 'F'
+        THEN ISNULL(ShipmentSummary.TotalShipped, 0)
+        ELSE 0
+    END AS TotalShipped,
+
+    CASE
+        WHEN PurchaseRequests.PurchaseType = 'F'
+        THEN PurchaseOrderItems.OrderedQuantity
+             - ISNULL(ShipmentSummary.TotalShipped, 0)
+        ELSE 0
+    END AS UnshippedQuantity,
+
+    CASE
+        WHEN PurchaseRequests.PurchaseType = 'F'
+        THEN ShipmentSummary.FirstCustomsEntryDate
+        ELSE NULL
+    END AS FirstCustomsEntryDate,
+
+    CASE
+        WHEN PurchaseRequests.PurchaseType = 'F'
+        THEN ShipmentSummary.LastCustomsEntryDate
+        ELSE NULL
+    END AS LastCustomsEntryDate,
+
+    CASE
+        WHEN PurchaseRequests.PurchaseType = 'D'
+            THEN N'نیازی به ارسال ندارد'
+
+        WHEN ISNULL(ShipmentSummary.TotalShipped, 0) = 0
+            THEN N'در انتظار ارسال'
+
+        WHEN ShipmentSummary.TotalShipped
+             < PurchaseOrderItems.OrderedQuantity
+            THEN N'ارسال جزئی'
+
+        ELSE N'ارسال کامل'
+    END AS ShipmentStatus
+
+FROM dbo.PurchaseOrderItems
+
+INNER JOIN dbo.PurchaseOrders
+    ON PurchaseOrders.OrderId =
+       PurchaseOrderItems.OrderId
+
+INNER JOIN dbo.PurchaseRequests
+    ON PurchaseRequests.RequestId =
+       PurchaseOrders.RequestId
+
+LEFT JOIN ShipmentSummary
+    ON ShipmentSummary.OrderItemId =
+       PurchaseOrderItems.OrderItemId;
+
+GO
 
 
 
