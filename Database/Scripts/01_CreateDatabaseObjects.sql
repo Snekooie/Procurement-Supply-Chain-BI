@@ -664,8 +664,66 @@ INNER JOIN dbo.Products
 LEFT JOIN OrderItemSummary
     ON OrderItemSummary.RequestItemId =
        PurchaseRequestItems.RequestItemId;
+GO
+
+--تحلیل در سطح سفارش خرید
+--هر ردیف خروجی نماینده یک OrderId باشد
+CREATE OR ALTER VIEW [dbo].[PurchaseOrderAnalysis_View]
+AS
+
+SELECT
+    OrderItemAnalysis_View.PurchaseType,
+
+    OrderItemAnalysis_View.OrderId,
+
+    OrderItemAnalysis_View.OrderDate,
+
+    PurchaseOrders.RequestId,
+
+    COUNT(OrderItemAnalysis_View.OrderItemId) AS OrderItemCount,
+
+    SUM(OrderItemAnalysis_View.OrderedQuantity) AS TotalOrdered,
+
+    SUM(OrderItemAnalysis_View.TotalShipped) AS TotalShipped,
+
+    SUM(OrderItemAnalysis_View.TotalCleared) AS TotalCleared,
+
+    SUM(OrderItemAnalysis_View.TotalReceived) AS TotalReceived,
+
+    CASE
+        WHEN SUM(OrderItemAnalysis_View.TotalReceived)
+             >= SUM(OrderItemAnalysis_View.OrderedQuantity)
+        THEN MAX(OrderItemAnalysis_View.CompletionDate)
+        ELSE NULL
+    END AS CompletionDate,
+
+    CASE
+        WHEN SUM(OrderItemAnalysis_View.TotalReceived) = 0
+            THEN N'بدون دریافت'
+
+        WHEN SUM(OrderItemAnalysis_View.TotalReceived)
+             < SUM(OrderItemAnalysis_View.OrderedQuantity)
+            THEN N'دریافت جزئی'
+
+        ELSE N'تکمیل‌شده'
+    END AS OrderStatus
+
+FROM dbo.OrderItemAnalysis_View
+
+INNER JOIN dbo.PurchaseOrders
+    ON PurchaseOrders.OrderId =
+       OrderItemAnalysis_View.OrderId
+
+GROUP BY
+    OrderItemAnalysis_View.PurchaseType,
+    OrderItemAnalysis_View.OrderId,
+    OrderItemAnalysis_View.OrderDate,
+    PurchaseOrders.RequestId;
 
 GO
+
+
+
 
 
 
