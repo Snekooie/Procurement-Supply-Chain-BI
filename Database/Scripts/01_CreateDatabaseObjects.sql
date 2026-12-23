@@ -466,3 +466,209 @@ BEGIN
     END;
 END;
 GO
+
+--ارائه یک نمای تحلیلی از وضعیت هر ردیف سفارش، از زمان ثبت سفارش تا ارسال، ترخیص و دریافت کالا
+CREATE OR ALTER VIEW [dbo].[OrderItemAnalysis_View]
+AS
+WITH ShipmentSummary AS
+(
+    SELECT
+        OrderItemId,
+        SUM(ShipmentQuantity) AS TotalShipped
+    FROM dbo.CustomsShipments
+    GROUP BY OrderItemId
+),
+
+ClearanceSummary AS
+(
+    SELECT
+        CustomsShipments.OrderItemId,
+        SUM(CustomsClearances.ClearedQuantity) AS TotalCleared
+    FROM dbo.CustomsClearances
+    INNER JOIN dbo.CustomsShipments
+        ON CustomsShipments.CustomsShipmentId =
+           CustomsClearances.CustomsShipmentId
+    GROUP BY CustomsShipments.OrderItemId
+),
+
+ReceiptSummary AS
+(
+    SELECT
+        OrderItemId,
+        SUM(ReceivedQuantity) AS TotalReceived
+    FROM dbo.WarehouseReceipts
+    GROUP BY OrderItemId
+),
+
+ReceiptRunningTotal AS
+(
+    SELECT
+        WarehouseReceipts.OrderItemId,
+        WarehouseReceipts.ReceiptDate,
+        WarehouseReceipts.WarehouseReceiptId,
+        PurchaseOrderItems.OrderedQuantity,
+
+        SUM(WarehouseReceipts.ReceivedQuantity) OVER
+        (
+            PARTITION BY WarehouseReceipts.OrderItemId
+            ORDER BY
+                WarehouseReceipts.ReceiptDate,
+                WarehouseReceipts.WarehouseReceiptId
+            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+        ) AS RunningReceivedQuantity
+
+    FROM dbo.WarehouseReceipts
+    INNER JOIN dbo.PurchaseOrderItems
+        ON PurchaseOrderItems.OrderItemId =
+           WarehouseReceipts.OrderItemId
+),
+
+CompletionSummary AS
+(
+    SELECT
+        OrderItemId,
+        MIN
+        (
+            CASE
+                WHEN RunningReceivedQuantity >= OrderedQuantity
+                THEN ReceiptDate
+            END
+        ) AS CompletionDate
+    FROM ReceiptRunningTotal
+    GROUP BY OrderItemId
+)
+
+SELECT
+    PurchaseRequests.PurchaseType AS PurchaseType,
+
+    PurchaseOrders.OrderId AS OrderId,
+    PurchaseOrders.OrderDate AS OrderDate,
+
+    PurchaseOrderItems.OrderItemId AS OrderItemId,
+    PurchaseOrderItems.OrderedQuantity AS OrderedQuantity,
+
+    ISNULL(ShipmentSummary.TotalShipped, 0) AS TotalShipped,
+    ISNULL(ClearanceSummary.TotalCleared, 0) AS TotalCleared,
+    ISNULL(ReceiptSummary.TotalReceived, 0) AS TotalReceived,
+
+    CASE
+        WHEN PurchaseRequests.PurchaseType = 'F'
+        THEN PurchaseOrderItems.OrderedQuantity
+             - ISNULL(ShipmentSummary.TotalShipped, 0)
+        ELSE 0
+    END AS UnshippedQuantity,
+
+    CASE
+        WHEN PurchaseRequests.PurchaseType = 'F'
+        THEN ISNULL(ShipmentSummary.TotalShipped, 0)
+             - ISNULL(ClearanceSummary.TotalCleared, 0)
+        ELSE 0
+    END AS UnclearedQuantity,
+
+    PurchaseOrderItems.OrderedQuantity
+        - ISNULL(ReceiptSummary.TotalReceived, 0)
+        AS UnreceivedQuantity,
+
+    CompletionSummary.CompletionDate AS CompletionDate,
+
+    CASE
+        WHEN ISNULL(ReceiptSummary.TotalReceived, 0)
+             >= PurchaseOrderItems.OrderedQuantity
+            THEN N'تکمیل‌شده'
+
+        WHEN ISNULL(ReceiptSummary.TotalReceived, 0) > 0
+            THEN N'دریافت جزئی'
+
+        ELSE N'در انتظار دریافت'
+    END AS ReceiptStatus
+
+FROM dbo.PurchaseOrderItems
+
+INNER JOIN dbo.PurchaseOrders
+    ON PurchaseOrders.OrderId = PurchaseOrderItems.OrderId
+
+INNER JOIN dbo.PurchaseRequests
+    ON PurchaseRequests.RequestId = PurchaseOrders.RequestId
+
+LEFT JOIN ShipmentSummary
+    ON ShipmentSummary.OrderItemId =
+       PurchaseOrderItems.OrderItemId
+
+LEFT JOIN ClearanceSummary
+    ON ClearanceSummary.OrderItemId =
+       PurchaseOrderItems.OrderItemId
+
+LEFT JOIN ReceiptSummary
+    ON ReceiptSummary.OrderItemId =
+       PurchaseOrderItems.OrderItemId
+
+LEFT JOIN CompletionSummary
+    ON CompletionSummary.OrderItemId =
+       PurchaseOrderItems.OrderItemId;
+GO
+
+--وضعیت هر ردیف درخواست خرید را بررسی می‌کند
+CREATE OR ALTER VIEW [dbo].[RequestItemAnalysis_View]
+AS
+
+WITH OrderItemSummary AS
+(
+    SELECT
+        RequestItemId,
+        COUNT(OrderItemId) AS OrderCount,
+        SUM(OrderedQuantity) AS TotalOrdered
+    FROM dbo.PurchaseOrderItems
+    GROUP BY RequestItemId
+)
+
+SELECT
+    PurchaseRequests.PurchaseType AS PurchaseType,
+    PurchaseRequests.RequestId AS RequestId,
+    PurchaseRequests.RequestDate AS RequestDate,
+
+    PurchaseRequestItems.RequestItemId AS RequestItemId,
+    PurchaseRequestItems.ProductId AS ProductId,
+    Products.ProductName AS ProductName,
+
+    PurchaseRequestItems.RequestedQuantity AS RequestedQuantity,
+
+    ISNULL(OrderItemSummary.OrderCount, 0) AS OrderCount,
+
+    ISNULL(OrderItemSummary.TotalOrdered, 0) AS TotalOrdered,
+
+    PurchaseRequestItems.RequestedQuantity
+        - ISNULL(OrderItemSummary.TotalOrdered, 0)
+        AS UnorderedQuantity,
+
+    CASE
+        WHEN ISNULL(OrderItemSummary.OrderCount, 0) = 0
+            THEN N'بدون سفارش'
+
+        WHEN ISNULL(OrderItemSummary.TotalOrdered, 0)
+             >= PurchaseRequestItems.RequestedQuantity
+            THEN N'تکمیل سفارش'
+
+        ELSE N'سفارش جزئی'
+    END AS OrderStatus
+
+FROM dbo.PurchaseRequestItems
+
+INNER JOIN dbo.PurchaseRequests
+    ON PurchaseRequests.RequestId =
+       PurchaseRequestItems.RequestId
+
+INNER JOIN dbo.Products
+    ON Products.ProductId =
+       PurchaseRequestItems.ProductId
+
+LEFT JOIN OrderItemSummary
+    ON OrderItemSummary.RequestItemId =
+       PurchaseRequestItems.RequestItemId;
+
+GO
+
+
+
+
+
+
